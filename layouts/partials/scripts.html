@@ -1,0 +1,11 @@
+<script>
+    // Load data from Hugo
+    const timelineData = {{ .Site.Data.timeline.items | jsonify }};
+    const processedData = {{ .Site.Data.processed.items | jsonify }};
+    const timeRange = {{ .Site.Data.time_range | jsonify }};
+    const paymentUrl = {{ .Site.Params.payment_url | jsonify }};
+    const startTimestamp = timeRange.start;
+    const endTimestamp = timeRange.end;
+    const duration = timeRange.duration;
+</script>
+<script src="{{ "gallery.js" | relURL }}"></script>

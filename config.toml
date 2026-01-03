@@ -1,0 +1,16 @@
+baseURL = "https://jacksongs.github.io/2015-12-16 Coorong birds/"
+languageCode = "en-us"
+title = "2015-12-16 Coorong birds"
+theme = "gallery-theme"
+
+[params]
+  payment_url = "https://jacksnape.com"
+  
+[imaging]
+  resampleFilter = "lanczos"
+  quality = 85
+  anchor = "center"
+  
+[markup]
+  [markup.goldmark]
+    renderer = { unsafe = true }

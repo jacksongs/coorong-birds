@@ -1,0 +1,67 @@
+{
+  "items": [
+    {
+      "path": "processed/P1133812_crop_b1.JPG",
+      "timestamp": 1765834756.0,
+      "isBurst": false,
+      "filename": "P1133812_crop_b1.JPG",
+      "thumbnail": "P1133812_crop_b1_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133831_crop_b1.8.JPG",
+      "timestamp": 1765849235.0,
+      "isBurst": false,
+      "filename": "P1133831_crop_b1.8.JPG",
+      "thumbnail": "P1133831_crop_b1.8_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133836_crop_s2.JPG",
+      "timestamp": 1765849288.0,
+      "isBurst": false,
+      "filename": "P1133836_crop_s2.JPG",
+      "thumbnail": "P1133836_crop_s2_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133847_crop_b1.6.JPG",
+      "timestamp": 1765849311.0,
+      "isBurst": false,
+      "filename": "P1133847_crop_b1.6.JPG",
+      "thumbnail": "P1133847_crop_b1.6_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133850_crop_b1.6.JPG",
+      "timestamp": 1765849313.0,
+      "isBurst": false,
+      "filename": "P1133850_crop_b1.6.JPG",
+      "thumbnail": "P1133850_crop_b1.6_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133863_crop_b1.3.JPG",
+      "timestamp": 1765849428.0,
+      "isBurst": false,
+      "filename": "P1133863_crop_b1.3.JPG",
+      "thumbnail": "P1133863_crop_b1.3_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133866_crop_b1.3_s1.JPG",
+      "timestamp": 1765849434.0,
+      "isBurst": false,
+      "filename": "P1133866_crop_b1.3_s1.JPG",
+      "thumbnail": "P1133866_crop_b1.3_s1_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133902_crop_b1.3.JPG",
+      "timestamp": 1765849512.0,
+      "isBurst": false,
+      "filename": "P1133902_crop_b1.3.JPG",
+      "thumbnail": "P1133902_crop_b1.3_thumb.jpg"
+    },
+    {
+      "path": "processed/P1133910_crop_b1.6.JPG",
+      "timestamp": 1765923589.0,
+      "isBurst": false,
+      "filename": "P1133910_crop_b1.6.JPG",
+      "thumbnail": "P1133910_crop_b1.6_thumb.jpg"
+    }
+  ]
+}

@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Gallery Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            padding: 12px 20px;
+            background: #2a2a2a;
+            border-bottom: 1px solid #3a3a3a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            font-weight: 500;
+            color: #fff;
+        }
+        
+        .preview-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0f0f0f;
+            position: relative;
+            overflow: hidden;
+            min-height: 0;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            cursor: zoom-in;
+            transition: transform 0.2s;
+            transform-origin: center center;
+        }
+        
+        .preview-image.zoomed {
+            cursor: move;
+        }
+        
+        .preview-image.panning {
+            cursor: grabbing;
+            transition: none;
+        }
+        
+        .preview-video {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        
+        .preview-placeholder {
+            color: #666;
+            font-size: 16px;
+            text-align: center;
+        }
+        
+        .timeline-container {
+            background: #2a2a2a;
+            border-top: 1px solid #3a3a3a;
+            flex-shrink: 0;
+        }
+        
+        .timeline-label {
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #aaa;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .timeline-scroll {
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 12px 0;
+            scrollbar-width: thin;
+            scrollbar-color: #555 #2a2a2a;
+        }
+        
+        .timeline-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        
+        .timeline-scroll::-webkit-scrollbar-track {
+            background: #2a2a2a;
+        }
+        
+        .timeline-scroll::-webkit-scrollbar-thumb {
+            background: #555;
+            border-radius: 4px;
+        }
+        
+        .timeline-scroll::-webkit-scrollbar-thumb:hover {
+            background: #666;
+        }
+        
+        .timeline {
+            display: inline-flex;
+            gap: 4px;
+            padding: 0 12px;
+            min-width: 100%;
+            height: 50px;
+            align-items: center;
+        }
+        
+        #processed-timeline-content {
+            height: 80px;
+        }
+        
+        .timeline-item {
+            flex-shrink: 0;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.1s;
+        }
+        
+        .timeline-item:hover {
+            transform: scale(1.1);
+            z-index: 10;
+        }
+        
+        .timeline-item.selected {
+            outline: 2px solid #4a9eff;
+            outline-offset: 2px;
+        }
+        
+        .timeline-thumb {
+            height: 30px;
+            width: auto;
+            display: block;
+            border-radius: 2px;
+        }
+        
+        .timeline-thumb.featured {
+            height: 60px;
+        }
+        
+        .timeline-item.burst {
+            opacity: 0.7;
+        }
+        
+        .timeline-item.burst::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 1px solid #4a9eff;
+            border-radius: 2px;
+        }
+        
+        .timeline-item.processed {
+            opacity: 1;
+        }
+        
+        .timeline-item.video::after {
+            content: '▶';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-size: 20px;
+            text-shadow: 0 0 4px rgba(0,0,0,0.8);
+            z-index: 5;
+            pointer-events: none;
+        }
+        
+        .timeline-item.video .timeline-thumb {
+            opacity: 0.6;
+        }
+        
+        .zoom-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+        }
+        
+        .zoom-btn {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #555;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        
+        .zoom-btn:hover {
+            background: rgba(0, 0, 0, 0.9);
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #ccc;
+            max-width: 300px;
+        }
+        
+        .info-panel.hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Photo Gallery</h1>
+        <div style="font-size: 12px; color: #aaa;">
+            <span id="image-count">105</span> images
+            <span style="margin-left: 16px;" id="processed-count">9</span> featured
+        </div>
+    </div>
+    
+    <div class="preview-container" id="preview-container">
+        <div class="preview-placeholder" id="preview-placeholder">
+            Click an image on the timeline to view
+        </div>
+        <img class="preview-image" id="preview-image" style="display: none;" alt="Preview">
+        <video class="preview-video" id="preview-video" style="display: none;" controls></video>
+        <div class="info-panel hidden" id="info-panel"></div>
+        <div class="zoom-controls">
+            <button class="zoom-btn" id="zoom-in">Zoom In</button>
+            <button class="zoom-btn" id="zoom-out">Zoom Out</button>
+            <button class="zoom-btn" id="zoom-reset">Reset</button>
+        </div>
+    </div>
+    
+    <div class="timeline-container">
+        <div class="timeline-label">Featured Images</div>
+        <div class="timeline-scroll" id="processed-timeline">
+            <div class="timeline" id="processed-timeline-content"></div>
+        </div>
+    </div>
+    
+    <div class="timeline-container">
+        <div class="timeline-label">All Images</div>
+        <div class="timeline-scroll" id="all-timeline">
+            <div class="timeline" id="all-timeline-content"></div>
+        </div>
+    </div>
+    
+    <script>
+        const timelineData = [{"path": "P1133807.JPG", "timestamp": 1765834732.0, "isBurst": false, "thumbnail": "P1133807_thumb.jpg"}, {"path": "P1133808.JPG", "timestamp": 1765834752.0, "isBurst": false, "thumbnail": "P1133808_thumb.jpg"}, {"path": "P1133809.JPG", "timestamp": 1765834753.0, "isBurst": false, "thumbnail": "P1133809_thumb.jpg"}, {"path": "P1133810.JPG", "timestamp": 1765834754.0, "isBurst": true, "thumbnail": "P1133810_thumb.jpg"}, {"path": "P1133811.JPG", "timestamp": 1765834754.0, "isBurst": true, "thumbnail": "P1133811_thumb.jpg"}, {"path": "P1133812.JPG", "timestamp": 1765834756.0, "isBurst": false, "thumbnail": "P1133812_thumb.jpg"}, {"path": "P1133813.JPG", "timestamp": 1765834757.0, "isBurst": false, "thumbnail": "P1133813_thumb.jpg"}, {"path": "P1133816.JPG", "timestamp": 1765834879.0, "isBurst": false, "thumbnail": "P1133816_thumb.jpg"}, {"path": "P1133817.JPG", "timestamp": 1765835423.0, "isBurst": false, "thumbnail": "P1133817_thumb.jpg"}, {"path": "P1133818.JPG", "timestamp": 1765835427.0, "isBurst": false, "thumbnail": "P1133818_thumb.jpg"}, {"path": "P1133819.JPG", "timestamp": 1765837595.0, "isBurst": false, "thumbnail": "P1133819_thumb.jpg"}, {"path": "P1133820.JPG", "timestamp": 1765837598.0, "isBurst": false, "thumbnail": "P1133820_thumb.jpg"}, {"path": "P1133821.JPG", "timestamp": 1765839600.0, "isBurst": false, "thumbnail": "P1133821_thumb.jpg"}, {"path": "P1133822.JPG", "timestamp": 1765839602.0, "isBurst": false, "thumbnail": "P1133822_thumb.jpg"}, {"path": "P1133823.JPG", "timestamp": 1765848633.0, "isBurst": false, "thumbnail": "P1133823_thumb.jpg"}, {"path": "P1133824.JPG", "timestamp": 1765848703.0, "isBurst": false, "thumbnail": "P1133824_thumb.jpg"}, {"path": "P1133825.JPG", "timestamp": 1765848706.0, "isBurst": false, "thumbnail": "P1133825_thumb.jpg"}, {"path": "P1133826.JPG", "timestamp": 1765848708.0, "isBurst": false, "thumbnail": "P1133826_thumb.jpg"}, {"path": "P1133827.JPG", "timestamp": 1765848711.0, "isBurst": false, "thumbnail": "P1133827_thumb.jpg"}, {"path": "P1133828.JPG", "timestamp": 1765849225.0, "isBurst": false, "thumbnail": "P1133828_thumb.jpg"}, {"path": "P1133829.JPG", "timestamp": 1765849226.0, "isBurst": false, "thumbnail": "P1133829_thumb.jpg"}, {"path": "P1133830.JPG", "timestamp": 1765849235.0, "isBurst": true, "thumbnail": "P1133830_thumb.jpg"}, {"path": "P1133831.JPG", "timestamp": 1765849235.0, "isBurst": true, "thumbnail": "P1133831_thumb.jpg"}, {"path": "P1133832.JPG", "timestamp": 1765849236.0, "isBurst": false, "thumbnail": "P1133832_thumb.jpg"}, {"path": "P1133833.JPG", "timestamp": 1765849241.0, "isBurst": false, "thumbnail": "P1133833_thumb.jpg"}, {"path": "P1133834.JPG", "timestamp": 1765849242.0, "isBurst": true, "thumbnail": "P1133834_thumb.jpg"}, {"path": "P1133835.JPG", "timestamp": 1765849242.0, "isBurst": true, "thumbnail": "P1133835_thumb.jpg"}, {"path": "P1133836.JPG", "timestamp": 1765849288.0, "isBurst": false, "thumbnail": "P1133836_thumb.jpg"}, {"path": "P1133837.JPG", "timestamp": 1765849294.0, "isBurst": false, "thumbnail": "P1133837_thumb.jpg"}, {"path": "P1133838.JPG", "timestamp": 1765849295.0, "isBurst": false, "thumbnail": "P1133838_thumb.jpg"}, {"path": "P1133839.JPG", "timestamp": 1765849296.0, "isBurst": false, "thumbnail": "P1133839_thumb.jpg"}, {"path": "P1133840.JPG", "timestamp": 1765849303.0, "isBurst": false, "thumbnail": "P1133840_thumb.jpg"}, {"path": "P1133841.JPG", "timestamp": 1765849304.0, "isBurst": false, "thumbnail": "P1133841_thumb.jpg"}, {"path": "P1133842.JPG", "timestamp": 1765849307.0, "isBurst": false, "thumbnail": "P1133842_thumb.jpg"}, {"path": "P1133843.JPG", "timestamp": 1765849308.0, "isBurst": true, "thumbnail": "P1133843_thumb.jpg"}, {"path": "P1133844.JPG", "timestamp": 1765849308.0, "isBurst": true, "thumbnail": "P1133844_thumb.jpg"}, {"path": "P1133845.JPG", "timestamp": 1765849309.0, "isBurst": false, "thumbnail": "P1133845_thumb.jpg"}, {"path": "P1133846.JPG", "timestamp": 1765849310.0, "isBurst": false, "thumbnail": "P1133846_thumb.jpg"}, {"path": "P1133847.JPG", "timestamp": 1765849311.0, "isBurst": false, "thumbnail": "P1133847_thumb.jpg"}, {"path": "P1133848.JPG", "timestamp": 1765849312.0, "isBurst": true, "thumbnail": "P1133848_thumb.jpg"}, {"path": "P1133849.JPG", "timestamp": 1765849312.0, "isBurst": true, "thumbnail": "P1133849_thumb.jpg"}, {"path": "P1133850.JPG", "timestamp": 1765849313.0, "isBurst": false, "thumbnail": "P1133850_thumb.jpg"}, {"path": "P1133851.JPG", "timestamp": 1765849325.0, "isBurst": false, "thumbnail": "P1133851_thumb.jpg"}, {"path": "P1133852.JPG", "timestamp": 1765849326.0, "isBurst": true, "thumbnail": "P1133852_thumb.jpg"}, {"path": "P1133853.JPG", "timestamp": 1765849326.0, "isBurst": true, "thumbnail": "P1133853_thumb.jpg"}, {"path": "P1133854.JPG", "timestamp": 1765849353.0, "isBurst": false, "thumbnail": "P1133854_thumb.jpg"}, {"path": "P1133855.JPG", "timestamp": 1765849417.0, "isBurst": false, "thumbnail": "P1133855_thumb.jpg"}, {"path": "P1133856.JPG", "timestamp": 1765849418.0, "isBurst": false, "thumbnail": "P1133856_thumb.jpg"}, {"path": "P1133857.JPG", "timestamp": 1765849422.0, "isBurst": false, "thumbnail": "P1133857_thumb.jpg"}, {"path": "P1133858.JPG", "timestamp": 1765849423.0, "isBurst": false, "thumbnail": "P1133858_thumb.jpg"}, {"path": "P1133859.JPG", "timestamp": 1765849424.0, "isBurst": false, "thumbnail": "P1133859_thumb.jpg"}, {"path": "P1133860.JPG", "timestamp": 1765849426.0, "isBurst": false, "thumbnail": "P1133860_thumb.jpg"}, {"path": "P1133861.JPG", "timestamp": 1765849427.0, "isBurst": true, "thumbnail": "P1133861_thumb.jpg"}, {"path": "P1133862.JPG", "timestamp": 1765849427.0, "isBurst": true, "thumbnail": "P1133862_thumb.jpg"}, {"path": "P1133863.JPG", "timestamp": 1765849428.0, "isBurst": true, "thumbnail": "P1133863_thumb.jpg"}, {"path": "P1133864.JPG", "timestamp": 1765849428.0, "isBurst": true, "thumbnail": "P1133864_thumb.jpg"}, {"path": "P1133865.JPG", "timestamp": 1765849432.0, "isBurst": false, "thumbnail": "P1133865_thumb.jpg"}, {"path": "P1133866.JPG", "timestamp": 1765849434.0, "isBurst": true, "thumbnail": "P1133866_thumb.jpg"}, {"path": "P1133867.JPG", "timestamp": 1765849434.0, "isBurst": true, "thumbnail": "P1133867_thumb.jpg"}, {"path": "P1133868.JPG", "timestamp": 1765849435.0, "isBurst": false, "thumbnail": "P1133868_thumb.jpg"}, {"path": "P1133869.JPG", "timestamp": 1765849436.0, "isBurst": false, "thumbnail": "P1133869_thumb.jpg"}, {"path": "P1133870.JPG", "timestamp": 1765849437.0, "isBurst": false, "thumbnail": "P1133870_thumb.jpg"}, {"path": "P1133871.JPG", "timestamp": 1765849443.0, "isBurst": false, "thumbnail": "P1133871_thumb.jpg"}, {"path": "P1133872.JPG", "timestamp": 1765849444.0, "isBurst": true, "thumbnail": "P1133872_thumb.jpg"}, {"path": "P1133873.JPG", "timestamp": 1765849444.0, "isBurst": true, "thumbnail": "P1133873_thumb.jpg"}, {"path": "P1133874.JPG", "timestamp": 1765849444.0, "isBurst": true, "thumbnail": "P1133874_thumb.jpg"}, {"path": "P1133875.JPG", "timestamp": 1765849445.0, "isBurst": true, "thumbnail": "P1133875_thumb.jpg"}, {"path": "P1133876.JPG", "timestamp": 1765849445.0, "isBurst": true, "thumbnail": "P1133876_thumb.jpg"}, {"path": "P1133877.JPG", "timestamp": 1765849445.0, "isBurst": true, "thumbnail": "P1133877_thumb.jpg"}, {"path": "P1133878.JPG", "timestamp": 1765849445.0, "isBurst": true, "thumbnail": "P1133878_thumb.jpg"}, {"path": "P1133879.JPG", "timestamp": 1765849446.0, "isBurst": true, "thumbnail": "P1133879_thumb.jpg"}, {"path": "P1133880.JPG", "timestamp": 1765849446.0, "isBurst": true, "thumbnail": "P1133880_thumb.jpg"}, {"path": "P1133881.JPG", "timestamp": 1765849453.0, "isBurst": false, "thumbnail": "P1133881_thumb.jpg"}, {"path": "P1133882.JPG", "timestamp": 1765849454.0, "isBurst": false, "thumbnail": "P1133882_thumb.jpg"}, {"path": "P1133883.JPG", "timestamp": 1765849455.0, "isBurst": false, "thumbnail": "P1133883_thumb.jpg"}, {"path": "P1133884.JPG", "timestamp": 1765849456.0, "isBurst": true, "thumbnail": "P1133884_thumb.jpg"}, {"path": "P1133885.JPG", "timestamp": 1765849456.0, "isBurst": true, "thumbnail": "P1133885_thumb.jpg"}, {"path": "P1133886.JPG", "timestamp": 1765849462.0, "isBurst": false, "thumbnail": "P1133886_thumb.jpg"}, {"path": "P1133887.JPG", "timestamp": 1765849463.0, "isBurst": true, "thumbnail": "P1133887_thumb.jpg"}, {"path": "P1133888.JPG", "timestamp": 1765849463.0, "isBurst": true, "thumbnail": "P1133888_thumb.jpg"}, {"path": "P1133889.JPG", "timestamp": 1765849464.0, "isBurst": false, "thumbnail": "P1133889_thumb.jpg"}, {"path": "P1133890.JPG", "timestamp": 1765849465.0, "isBurst": true, "thumbnail": "P1133890_thumb.jpg"}, {"path": "P1133891.JPG", "timestamp": 1765849465.0, "isBurst": true, "thumbnail": "P1133891_thumb.jpg"}, {"path": "P1133892.JPG", "timestamp": 1765849504.0, "isBurst": false, "thumbnail": "P1133892_thumb.jpg"}, {"path": "P1133893.JPG", "timestamp": 1765849505.0, "isBurst": true, "thumbnail": "P1133893_thumb.jpg"}, {"path": "P1133894.JPG", "timestamp": 1765849505.0, "isBurst": true, "thumbnail": "P1133894_thumb.jpg"}, {"path": "P1133895.JPG", "timestamp": 1765849506.0, "isBurst": false, "thumbnail": "P1133895_thumb.jpg"}, {"path": "P1133896.JPG", "timestamp": 1765849507.0, "isBurst": false, "thumbnail": "P1133896_thumb.jpg"}, {"path": "P1133897.JPG", "timestamp": 1765849510.0, "isBurst": false, "thumbnail": "P1133897_thumb.jpg"}, {"path": "P1133898.JPG", "timestamp": 1765849511.0, "isBurst": true, "thumbnail": "P1133898_thumb.jpg"}, {"path": "P1133899.JPG", "timestamp": 1765849511.0, "isBurst": true, "thumbnail": "P1133899_thumb.jpg"}, {"path": "P1133900.JPG", "timestamp": 1765849511.0, "isBurst": true, "thumbnail": "P1133900_thumb.jpg"}, {"path": "P1133901.JPG", "timestamp": 1765849511.0, "isBurst": true, "thumbnail": "P1133901_thumb.jpg"}, {"path": "P1133902.JPG", "timestamp": 1765849512.0, "isBurst": true, "thumbnail": "P1133902_thumb.jpg"}, {"path": "P1133903.JPG", "timestamp": 1765849512.0, "isBurst": true, "thumbnail": "P1133903_thumb.jpg"}, {"path": "P1133904.JPG", "timestamp": 1765923556.0, "isBurst": false, "thumbnail": "P1133904_thumb.jpg"}, {"path": "P1133905.JPG", "timestamp": 1765923557.0, "isBurst": false, "thumbnail": "P1133905_thumb.jpg"}, {"path": "P1133906.JPG", "timestamp": 1765923558.0, "isBurst": false, "thumbnail": "P1133906_thumb.jpg"}, {"path": "P1133907.JPG", "timestamp": 1765923560.0, "isBurst": false, "thumbnail": "P1133907_thumb.jpg"}, {"path": "P1133908.JPG", "timestamp": 1765923562.0, "isBurst": false, "thumbnail": "P1133908_thumb.jpg"}, {"path": "P1133909.JPG", "timestamp": 1765923588.0, "isBurst": false, "thumbnail": "P1133909_thumb.jpg"}, {"path": "P1133910.JPG", "timestamp": 1765923589.0, "isBurst": true, "thumbnail": "P1133910_thumb.jpg"}, {"path": "P1133911.JPG", "timestamp": 1765923589.0, "isBurst": true, "thumbnail": "P1133911_thumb.jpg"}, {"path": "P1133912.JPG", "timestamp": 1765923590.0, "isBurst": false, "thumbnail": "P1133912_thumb.jpg"}, {"path": "P1133913.JPG", "timestamp": 1765923591.0, "isBurst": false, "thumbnail": "P1133913_thumb.jpg"}];
+        const processedData = [{"path": "processed/P1133812_crop_b1.JPG", "timestamp": 1765834756.0, "isBurst": false, "thumbnail": "P1133812_crop_b1_thumb.jpg"}, {"path": "processed/P1133831_crop_b1.8.JPG", "timestamp": 1765849235.0, "isBurst": false, "thumbnail": "P1133831_crop_b1.8_thumb.jpg"}, {"path": "processed/P1133836_crop_s2.JPG", "timestamp": 1765849288.0, "isBurst": false, "thumbnail": "P1133836_crop_s2_thumb.jpg"}, {"path": "processed/P1133847_crop_b1.6.JPG", "timestamp": 1765849311.0, "isBurst": false, "thumbnail": "P1133847_crop_b1.6_thumb.jpg"}, {"path": "processed/P1133850_crop_b1.6.JPG", "timestamp": 1765849313.0, "isBurst": false, "thumbnail": "P1133850_crop_b1.6_thumb.jpg"}, {"path": "processed/P1133863_crop_b1.3.JPG", "timestamp": 1765849428.0, "isBurst": false, "thumbnail": "P1133863_crop_b1.3_thumb.jpg"}, {"path": "processed/P1133866_crop_b1.3_s1.JPG", "timestamp": 1765849434.0, "isBurst": false, "thumbnail": "P1133866_crop_b1.3_s1_thumb.jpg"}, {"path": "processed/P1133902_crop_b1.3.JPG", "timestamp": 1765849512.0, "isBurst": false, "thumbnail": "P1133902_crop_b1.3_thumb.jpg"}, {"path": "processed/P1133910_crop_b1.6.JPG", "timestamp": 1765923589.0, "isBurst": false, "thumbnail": "P1133910_crop_b1.6_thumb.jpg"}];
+        const startTimestamp = 1765834732.0;
+        const endTimestamp = 1765923591.0;
+        const duration = 88859.0;
+        const paymentUrl = "https://jacksnape.com";
+        
+        let currentImage = null;
+        let currentZoom = 1;
+        let isZoomed = false;
+        let panX = 0;
+        let panY = 0;
+        let isPanning = false;
+        let hasDragged = false;
+        let panStartX = 0;
+        let panStartY = 0;
+        let panStartPanX = 0;
+        let panStartPanY = 0;
+        
+        // Zoom levels: 1x, 1.5x, 2x, 3x, 4x
+        const zoomLevels = [1, 1.5, 2, 3, 4];
+        
+        const previewContainer = document.getElementById('preview-container');
+        const previewImage = document.getElementById('preview-image');
+        const previewVideo = document.getElementById('preview-video');
+        const previewPlaceholder = document.getElementById('preview-placeholder');
+        const infoPanel = document.getElementById('info-panel');
+        
+        // Initialize timelines
+        function initTimelines() {
+            const allTimeline = document.getElementById('all-timeline-content');
+            const processedTimeline = document.getElementById('processed-timeline-content');
+            
+            // All images timeline
+            timelineData.forEach((item, index) => {
+                const div = document.createElement('div');
+                const isVideo = item.path.toLowerCase().endsWith('.mp4') || item.path.toLowerCase().endsWith('.mov');
+                div.className = `timeline-item ${item.isBurst ? 'burst' : ''} ${isVideo ? 'video' : ''}`;
+                div.dataset.index = index;
+                div.dataset.path = item.path;
+                div.dataset.timestamp = item.timestamp;
+                
+                if (isVideo && !item.thumbnail) {
+                    // For videos without thumbnails, create a placeholder
+                    div.style.width = '40px';
+                    div.style.height = '30px';
+                    div.style.backgroundColor = '#333';
+                    div.style.display = 'flex';
+                    div.style.alignItems = 'center';
+                    div.style.justifyContent = 'center';
+                } else {
+                    const img = document.createElement('img');
+                    img.className = 'timeline-thumb';
+                    // Use embedded thumbnail data if available (mobile mode)
+                    img.src = item.thumbnailData || (item.thumbnail ? `thumbnails/${item.thumbnail}` : item.path);
+                    img.alt = item.path;
+                    img.onerror = function() {
+                        this.src = item.path;
+                    };
+                    div.appendChild(img);
+                }
+                
+                div.onclick = () => showImage(item.path, item.timestamp, isVideo, index);
+                allTimeline.appendChild(div);
+            });
+            
+            // Processed images timeline
+            processedData.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = `timeline-item processed ${item.isBurst ? 'video' : ''}`;
+                div.dataset.index = index;
+                div.dataset.path = item.path;
+                div.dataset.timestamp = item.timestamp;
+                
+                if (item.isBurst && !item.thumbnail) {
+                    // For videos without thumbnails, create a placeholder
+                    div.style.width = '80px';
+                    div.style.height = '60px';
+                    div.style.backgroundColor = '#333';
+                    div.style.display = 'flex';
+                    div.style.alignItems = 'center';
+                    div.style.justifyContent = 'center';
+                } else {
+                    const img = document.createElement('img');
+                    img.className = 'timeline-thumb featured';
+                    // Use embedded thumbnail data if available (mobile mode)
+                    img.src = item.thumbnailData || (item.thumbnail ? `thumbnails/${item.thumbnail}` : item.path);
+                    img.alt = item.path;
+                    img.onerror = function() {
+                        this.src = item.path;
+                    };
+                    div.appendChild(img);
+                }
+                
+                div.onclick = () => showImage(item.path, item.timestamp, item.isBurst, -1, true, index);
+                processedTimeline.appendChild(div);
+            });
+        }
+        
+        function showImage(path, timestamp, isVideo, allIndex, isProcessed = false, processedIndex = -1) {
+            currentImage = { path, timestamp, isVideo, allIndex, isProcessed, processedIndex };
+            currentZoom = 1;
+            isZoomed = false;
+            panX = 0;
+            panY = 0;
+            updateImageTransform();
+            
+            // Update selected state
+            document.querySelectorAll('.timeline-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            if (allIndex >= 0) {
+                const item = document.querySelector(`#all-timeline-content .timeline-item[data-index="${allIndex}"]`);
+                if (item) item.classList.add('selected');
+            }
+            
+            // Show processed item if applicable
+            if (isProcessed && processedIndex >= 0) {
+                const item = document.querySelector(`#processed-timeline-content .timeline-item[data-index="${processedIndex}"]`);
+                if (item) item.classList.add('selected');
+            }
+            
+            previewPlaceholder.style.display = 'none';
+            
+            if (isVideo) {
+                previewImage.style.display = 'none';
+                previewVideo.style.display = 'block';
+                previewVideo.src = path;
+                previewVideo.load();
+            } else {
+                previewVideo.style.display = 'none';
+                previewImage.style.display = 'block';
+                previewImage.src = path;
+                updateImageTransform();
+            }
+            
+            // Update info panel
+            const date = new Date(timestamp * 1000);
+            const timeStr = date.toLocaleString();
+            infoPanel.textContent = `${path} | ${timeStr}`;
+            infoPanel.classList.remove('hidden');
+            
+            // Scroll timeline to show selected item
+            if (allIndex >= 0) {
+                // Use requestAnimationFrame to ensure DOM is updated
+                requestAnimationFrame(() => {
+                    const item = document.querySelector(`#all-timeline-content .timeline-item[data-index="${allIndex}"]`);
+                    const scrollContainer = document.getElementById('all-timeline');
+                    if (item && scrollContainer) {
+                        // Get the timeline content container (the flex container)
+                        const timelineContent = document.getElementById('all-timeline-content');
+                        if (timelineContent) {
+                            // Calculate position relative to the scroll container
+                            const itemLeft = item.offsetLeft;
+                            const itemWidth = item.offsetWidth;
+                            const containerWidth = scrollContainer.clientWidth;
+                            const currentScroll = scrollContainer.scrollLeft;
+                            
+                            // Calculate where the item is relative to the visible area
+                            const itemCenter = itemLeft + (itemWidth / 2);
+                            const visibleCenter = currentScroll + (containerWidth / 2);
+                            const distance = itemCenter - visibleCenter;
+                            
+                            // Only scroll if item is not already centered (within 50px)
+                            if (Math.abs(distance) > 50) {
+                                const targetScroll = currentScroll + distance;
+                                scrollContainer.scrollTo({
+                                    left: Math.max(0, Math.min(targetScroll, scrollContainer.scrollWidth - containerWidth)),
+                                    behavior: 'smooth'
+                                });
+                            }
+                        }
+                    }
+                });
+            } else if (processedIndex >= 0) {
+                // Scroll featured images timeline
+                requestAnimationFrame(() => {
+                    const item = document.querySelector(`#processed-timeline-content .timeline-item[data-index="${processedIndex}"]`);
+                    const scrollContainer = document.getElementById('processed-timeline');
+                    if (item && scrollContainer) {
+                        const timelineContent = document.getElementById('processed-timeline-content');
+                        if (timelineContent) {
+                            const itemLeft = item.offsetLeft;
+                            const itemWidth = item.offsetWidth;
+                            const containerWidth = scrollContainer.clientWidth;
+                            const currentScroll = scrollContainer.scrollLeft;
+                            
+                            const itemCenter = itemLeft + (itemWidth / 2);
+                            const visibleCenter = currentScroll + (containerWidth / 2);
+                            const distance = itemCenter - visibleCenter;
+                            
+                            if (Math.abs(distance) > 50) {
+                                const targetScroll = currentScroll + distance;
+                                scrollContainer.scrollTo({
+                                    left: Math.max(0, Math.min(targetScroll, scrollContainer.scrollWidth - containerWidth)),
+                                    behavior: 'smooth'
+                                });
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Update image transform (zoom + pan)
+        function updateImageTransform() {
+            if (previewImage.style.display === 'none') return;
+            
+            const scale = currentZoom;
+            const transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+            previewImage.style.transform = transform;
+            
+            if (currentZoom > 1) {
+                previewImage.classList.add('zoomed');
+                isZoomed = true;
+            } else {
+                previewImage.classList.remove('zoomed');
+                isZoomed = false;
+                panX = 0;
+                panY = 0;
+            }
+        }
+        
+        // Constrain pan to keep image visible
+        function constrainPan() {
+            if (currentZoom <= 1) {
+                panX = 0;
+                panY = 0;
+                return;
+            }
+            
+            // Get natural image dimensions
+            const img = previewImage;
+            if (!img.complete || img.naturalWidth === 0) {
+                // Image not loaded yet, reset pan
+                panX = 0;
+                panY = 0;
+                return;
+            }
+            
+            const container = previewContainer;
+            const containerRect = container.getBoundingClientRect();
+            const containerWidth = containerRect.width;
+            const containerHeight = containerRect.height;
+            
+            // Calculate displayed image size at current zoom
+            const imgAspect = img.naturalWidth / img.naturalHeight;
+            let displayedWidth, displayedHeight;
+            
+            if (imgAspect > containerWidth / containerHeight) {
+                // Image is wider than container
+                displayedWidth = containerWidth * currentZoom;
+                displayedHeight = displayedWidth / imgAspect;
+            } else {
+                // Image is taller than container
+                displayedHeight = containerHeight * currentZoom;
+                displayedWidth = displayedHeight * imgAspect;
+            }
+            
+            // Calculate max pan (half the difference between zoomed size and container)
+            const maxPanX = Math.max(0, (displayedWidth - containerWidth) / 2);
+            const maxPanY = Math.max(0, (displayedHeight - containerHeight) / 2);
+            
+            panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+            panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+        }
+        
+        // Zoom functionality
+        document.getElementById('zoom-in').onclick = () => {
+            if (previewImage.style.display === 'none') return;
+            const currentIndex = zoomLevels.indexOf(currentZoom);
+            if (currentIndex < zoomLevels.length - 1) {
+                currentZoom = zoomLevels[currentIndex + 1];
+                constrainPan();
+                updateImageTransform();
+            }
+        };
+        
+        document.getElementById('zoom-out').onclick = () => {
+            if (previewImage.style.display === 'none') return;
+            const currentIndex = zoomLevels.indexOf(currentZoom);
+            if (currentIndex > 0) {
+                currentZoom = zoomLevels[currentIndex - 1];
+                constrainPan();
+                updateImageTransform();
+            }
+        };
+        
+        document.getElementById('zoom-reset').onclick = () => {
+            if (previewImage.style.display === 'none') return;
+            currentZoom = 1;
+            panX = 0;
+            panY = 0;
+            updateImageTransform();
+        };
+        
+        // Click to zoom (cycle through first 3 levels)
+        previewImage.onclick = (e) => {
+            // Don't zoom if we just finished dragging
+            if (hasDragged) {
+                hasDragged = false;
+                return;
+            }
+            
+            if (currentZoom === 1) {
+                currentZoom = 1.5;
+            } else if (currentZoom === 1.5) {
+                currentZoom = 2;
+            } else {
+                currentZoom = 1;
+                panX = 0;
+                panY = 0;
+            }
+            constrainPan();
+            updateImageTransform();
+        };
+        
+        // Pan functionality - mouse drag
+        previewImage.onmousedown = (e) => {
+            if (currentZoom <= 1) return;
+            isPanning = true;
+            hasDragged = false;
+            panStartX = e.clientX;
+            panStartY = e.clientY;
+            panStartPanX = panX;
+            panStartPanY = panY;
+            previewImage.classList.add('panning');
+            e.preventDefault();
+        };
+        
+        document.addEventListener('mousemove', (e) => {
+            if (!isPanning) return;
+            
+            const deltaX = e.clientX - panStartX;
+            const deltaY = e.clientY - panStartY;
+            
+            // Check if we've moved enough to consider it a drag (more than 5px)
+            if (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5) {
+                hasDragged = true;
+            }
+            
+            panX = panStartPanX + deltaX;
+            panY = panStartPanY + deltaY;
+            
+            constrainPan();
+            updateImageTransform();
+        });
+        
+        document.addEventListener('mouseup', () => {
+            if (isPanning) {
+                isPanning = false;
+                previewImage.classList.remove('panning');
+            }
+        });
+        
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+            if (!currentImage) return;
+            
+            // Prevent default arrow key behavior (page scrolling)
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+            }
+            
+            // Navigate through all images if an all image is selected
+            if (currentImage.allIndex >= 0) {
+                if (e.key === 'ArrowLeft') {
+                    const prevIndex = Math.max(0, currentImage.allIndex - 1);
+                    const item = timelineData[prevIndex];
+                    if (item) {
+                        const isVideo = item.path.toLowerCase().endsWith('.mp4') || item.path.toLowerCase().endsWith('.mov');
+                        showImage(item.path, item.timestamp, isVideo, prevIndex);
+                    }
+                } else if (e.key === 'ArrowRight') {
+                    const nextIndex = Math.min(timelineData.length - 1, currentImage.allIndex + 1);
+                    const item = timelineData[nextIndex];
+                    if (item) {
+                        const isVideo = item.path.toLowerCase().endsWith('.mp4') || item.path.toLowerCase().endsWith('.mov');
+                        showImage(item.path, item.timestamp, isVideo, nextIndex);
+                    }
+                }
+            }
+            // Navigate through featured images if a featured image is selected
+            else if (currentImage.processedIndex >= 0) {
+                if (e.key === 'ArrowLeft') {
+                    const prevIndex = Math.max(0, currentImage.processedIndex - 1);
+                    const item = processedData[prevIndex];
+                    if (item) {
+                        showImage(item.path, item.timestamp, item.isBurst, -1, true, prevIndex);
+                    }
+                } else if (e.key === 'ArrowRight') {
+                    const nextIndex = Math.min(processedData.length - 1, currentImage.processedIndex + 1);
+                    const item = processedData[nextIndex];
+                    if (item) {
+                        showImage(item.path, item.timestamp, item.isBurst, -1, true, nextIndex);
+                    }
+                }
+            }
+        });
+        
+        // Initialize
+        initTimelines();
+    </script>
+</body>
+</html>
